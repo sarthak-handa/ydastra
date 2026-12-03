@@ -847,18 +847,27 @@
             </button>
           </div> -->
         <div class="modal-footer d-flex justify-content-between w-100">
-          <div id="excelEditUploadSection" class="d-none align-items-center gap-2">
+          <!-- JS toggles this section between d-none and d-flex; flex-wrap
+                 (inert while hidden) lets the label and file input stack on
+                 phones, and the input shrinks instead of a fixed 220px that
+                 pushed it out of the footer at 375–414px. -->
+          <div id="excelEditUploadSection" class="d-none flex-wrap align-items-center gap-2"
+            style="min-width: 0; max-width: 100%">
             <span class="small fw-bold text-muted"><i class="fa fa-magic"></i> Autofill Dates from Excel:</span>
 
             <input type="file" class="form-control form-control-sm" id="manualDesignDatesFile"
-              accept=".xlsx, .xls, .csv" style="width: 220px" onchange="app.previewLocalExcelDates(event)" />
+              accept=".xlsx, .xls, .csv" style="flex: 1 1 180px; min-width: 0; max-width: 260px"
+              onchange="app.previewLocalExcelDates(event)" />
 
             <!-- <span class="small text-primary fst-italic ms-1"
                 >Select file to preview &rarr;</span
               > -->
           </div>
 
-          <div class="d-flex gap-2">
+          <!-- flex-wrap: Download / Approve / Reject / Close are ~360px
+                 together and spilled out of the modal on phones; let them
+                 wrap onto a second line, right-aligned. -->
+          <div class="d-flex flex-wrap justify-content-end gap-2 ms-auto" style="min-width: 0; max-width: 100%">
             <button type="button" class="btn btn-warning btn-sm d-none" id="btnEditExcel"
               onclick="app.toggleExcelEditMode()">
               <i class="fa fa-edit me-1"></i> Edit Data
@@ -1086,7 +1095,7 @@
                   <div class="input-group input-group-sm mb-2">
                     <input type="text" class="form-control" id="detRemarkInput"
                       placeholder="Add a remark for this project…" maxlength="1000" />
-                    <button class="btn btn-primary" type="button" onclick="app.addProjectRemark()">
+                    <button class="btn btn-primary" type="button" id="detRemarkAddBtn" onclick="app.addProjectRemark()">
                       <i class="fa fa-plus me-1"></i>Add
                     </button>
                   </div>
@@ -3040,6 +3049,10 @@
       },
 
       openDetails(p) {
+        // Remember which project the modal showed before this call, so the
+        // remark box below can tell a fresh open / project switch (clear
+        // it) from an in-place refresh of the same project (keep the draft).
+        const prevDetailsProjectId = this._currentDetailsProjectId;
         this._currentDetailsProjectId = p._id;
         const roles = this.currentUser.role || "";
         const canEditMeta =
@@ -3467,6 +3480,18 @@
         const remLabel = document.getElementById("detRemarksToggleLabel");
         if (remPanel) remPanel.classList.remove("d-none");
         if (remLabel) remLabel.textContent = "Hide";
+        // A remark typed for one project must never be posted to another:
+        // empty the box whenever the modal opens (or switches project).
+        // openDetails() is also re-called to refresh the SAME project while
+        // the modal stays open (after SO save, approve/reject…) — keep any
+        // half-typed remark in that case.
+        const detModalEl = document.getElementById("detailsModal");
+        const detAlreadyOpen =
+          detModalEl && detModalEl.classList.contains("show");
+        if (!detAlreadyOpen || prevDetailsProjectId !== p._id) {
+          const remInput = document.getElementById("detRemarkInput");
+          if (remInput) remInput.value = "";
+        }
 
         // Re-use the single Bootstrap instance instead of `new
         // bootstrap.Modal(...)` — otherwise re-calling openDetails() while
@@ -3627,12 +3652,17 @@
       },
 
       async addProjectRemark() {
+        // One POST at a time — a double click used to add the remark twice.
+        if (this._addingRemark) return;
         const input = document.getElementById("detRemarkInput");
         const text = ((input && input.value) || "").trim();
         if (!text)
           return Swal.fire("Required", "Enter a remark first.", "warning");
         const id = this._currentDetailsProjectId;
         if (!id) return;
+        const btn = document.getElementById("detRemarkAddBtn");
+        this._addingRemark = true;
+        if (btn) btn.disabled = true;
         try {
           const res = await fetch(
             `${API_URL}/kickoffRoutes/projectRemark/${id}`,
@@ -3648,13 +3678,21 @@
           const data = await res.json();
           if (!res.ok || !data.success)
             throw new Error(data.message || "Failed to add remark");
-          if (input) input.value = "";
           // Update local copy so re-opening the modal shows it too.
           const proj = this.data.find((x) => x._id === id);
           if (proj) proj.projectRemarks = data.projectRemarks;
-          this._renderProjectRemarks(data.projectRemarks || []);
+          // Only touch the modal if it still shows the project we posted
+          // to (the user may have switched project while this ran).
+          if (this._currentDetailsProjectId === id) {
+            if (input) input.value = "";
+            this._renderProjectRemarks(data.projectRemarks || []);
+          }
         } catch (err) {
           Swal.fire("Error", err.message || "Failed to add remark", "error");
+        } finally {
+          // Unlock on success AND on error, so a failed post can be retried.
+          this._addingRemark = false;
+          if (btn) btn.disabled = false;
         }
       },
 

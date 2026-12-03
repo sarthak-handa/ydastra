@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8" />
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
-    <title>YDAstra | YOGIJI DIGI</title>
+    <title>Ordering | YOGIJI DIGI</title>
     <link href="assets/img/yd-favicon.png" rel="icon" />
     <link href="assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
@@ -174,6 +174,92 @@
          the scroller so the column headings keep sticking. */
         .table-wrap>.table-responsive {
             overflow: visible;
+        }
+
+        /* Two views on one page: "1 · BOM to SAP" and "3 · Ordering". The
+         YF / WBS / library row and the steps are shared; everything else
+         belongs to one view. */
+        #bomView:not(.view-order) .order-only,
+        #bomView.view-order .bom-only {
+            display: none !important;
+        }
+
+        #bomView.view-order #yfCode,
+        #bomView.view-order #yfDescription,
+        #bomView.view-order #wbsElement {
+            background: #f1f3f6;
+        }
+
+        .order-note {
+            font-size: 0.85rem;
+            color: #4b5563;
+        }
+
+        table.order-table {
+            margin: 0;
+            font-size: 0.85rem;
+            min-width: 1350px;
+        }
+
+        table.order-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background: #2a5071;
+            color: #fff;
+            font-size: 0.74rem;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            text-align: center;
+            vertical-align: middle;
+            white-space: nowrap;
+            padding: 10px 8px;
+        }
+
+        table.order-table td {
+            vertical-align: middle;
+            padding: 6px 8px;
+        }
+
+        table.order-table td.num {
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        table.order-table td.code {
+            color: #1d4ed8;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        table.order-table td.desc {
+            font-weight: 600;
+            color: #1f2937;
+            min-width: 150px;
+        }
+
+        table.order-table td.slots {
+            padding: 6px;
+        }
+
+        table.order-table .slot-input {
+            display: block;
+            width: 100%;
+            min-width: 120px;
+            font-size: 0.82rem;
+            padding: 3px 6px;
+        }
+
+        table.order-table input[type="date"].slot-input {
+            min-width: 138px;
+        }
+
+        table.order-table .slot-input+.slot-input {
+            margin-top: 6px;
+        }
+
+        table.order-table .slot-input[readonly] {
+            background: #f8fafc;
         }
 
         table.bom-table {
@@ -430,7 +516,7 @@
                 <div class="page-title-bar d-flex align-items-start justify-content-between flex-wrap gap-2">
                     <div>
                         <h2>
-                            <i class="fa fa-cubes me-2"></i><span id="pageTitle">YDAstra</span>
+                            <i class="fa fa-cubes me-2"></i><span id="pageTitle">Ordering</span>
                         </h2>
                         <div class="meta" id="pageMeta">Loading…</div>
                     </div>
@@ -447,7 +533,7 @@
                 <div id="errorState" class="alert alert-danger d-none"></div>
 
                 <div id="bomView" class="d-none">
-                    <div class="stats-strip">
+                    <div class="stats-strip bom-only">
                         <div class="stat">
                             <span class="label">Components</span>
                             <span class="value" id="statComponents">0</span>
@@ -469,8 +555,11 @@
                         </div>
                     </div>
 
-                    <div class="steps d-flex gap-2 mb-3">
-                        <button type="button" class="btn btn-primary fw-semibold">
+                    <!-- Step 1 and step 3 switch the view (setView); step 2 opens the
+                 SAP Check popup over whichever view is showing. -->
+                    <div class="steps d-flex flex-wrap gap-2 mb-3">
+                        <button type="button" class="btn btn-primary fw-semibold" id="stepBomBtn"
+                            onclick="setView('bom')">
                             <i class="fa fa-file-lines me-1"></i>1 · BOM to SAP
                         </button>
                         <button type="button" class="btn btn-outline-primary" id="sapCheckBtn" onclick="openSapCheck()"
@@ -478,18 +567,22 @@
                             <i class="fa fa-list-check me-1"></i>2 · SAP Check
                             <span class="badge rounded-pill ms-1 d-none" id="sapCheckBadge"></span>
                         </button>
-                        <button type="button" class="btn btn-outline-primary" disabled title="Not available yet">
-                            <i class="fa fa-lock me-1"></i>3 · Ordering
+                        <button type="button" class="btn btn-outline-primary" id="stepOrderBtn"
+                            onclick="setView('order')" title="POs / jobwork orders for each component">
+                            <i class="fa fa-file-invoice me-1"></i>3 · Ordering
                         </button>
                     </div>
 
-                    <div class="row g-2 align-items-end mb-3">
+                    <!-- Top-aligned: the YF column is taller (its tick box and note
+                 sit under the input), and bottom alignment pushed its label
+                 and input above the others'. -->
+                    <div class="row g-2 align-items-start mb-3">
                         <div class="col-12 col-md-3 col-xl-2">
                             <div class="field-label">YF Code</div>
                             <input type="text" class="form-control form-control-sm" id="yfCode" placeholder="YF…"
                                 autocomplete="off" />
-                            <div class="row-reason" id="yfStatus"></div>
-                            <label class="form-check small mb-0 d-none" id="yfPickWrap">
+                            <div class="row-reason bom-only" id="yfStatus"></div>
+                            <label class="form-check small mb-0 d-none bom-only" id="yfPickWrap">
                                 <input type="checkbox" class="form-check-input" id="yfPick" checked />
                                 <span class="form-check-label">Send the YF code</span>
                             </label>
@@ -509,76 +602,123 @@
                             onchange="uploadLibrary(this)" />
                     </div>
 
-                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-                        <div class="legend">
+                    <div class="bom-only">
+                        <div class="legend mb-2">
                             <span class="me-3"><span class="dot in"></span>In SAP, names agree</span>
                             <span class="me-3"><span class="dot new"></span>New code, or a match to check</span>
                             <span class="me-3"><span class="dot none"></span>No usable code — fix</span>
                             <span><span class="src-tag sap">AUTO</span> Closest SAP item — click for others</span>
                         </div>
-                        <div class="d-flex gap-2 flex-wrap">
-                            <button type="button" class="btn btn-primary btn-sm fw-bold edit-only" id="saveBtn"
-                                onclick="saveCodes()">
-                                <i class="fa fa-floppy-disk me-1"></i>Save
-                            </button>
-                            <button type="button" class="btn btn-outline-primary btn-sm fw-bold" onclick="copyTable()"
-                                title="Copy the table to paste into Excel">
-                                <i class="fa fa-copy me-1"></i>Copy
-                            </button>
-                            <button type="button" class="btn btn-outline-success btn-sm fw-bold"
-                                onclick="exportTable()">
-                                <i class="fa fa-file-excel me-1"></i>Export
-                            </button>
-                            <button type="button" class="btn btn-send btn-sm fw-bold edit-only" id="sendBtn"
-                                onclick="sendToSap()">
-                                <i class="fa fa-paper-plane me-1"></i><span id="sendLabel">Send new codes to SAP
-                                    Team</span>
-                            </button>
+
+                        <!-- Filters on the left, actions on the right: the actions keep
+                 their place whatever the Send label says. -->
+                        <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+                            <span class="small text-muted"><i class="fa fa-filter me-1"></i>Show</span>
+                            <div class="btn-group btn-group-sm row-filter" role="group" aria-label="Show rows">
+                                <button type="button" class="btn btn-outline-danger" data-filter="fix"
+                                    title="Red rows: no code, too long, a deleted SAP item, or one code with two descriptions">Rows
+                                    to fix <span class="count"></span></button>
+                                <button type="button" class="btn btn-outline-warning" data-filter="check"
+                                    title="Yellow rows whose code is in SAP but needs a look: a closest match, SAP's name differs from the BOM's, or a rule's note">To
+                                    check <span class="count"></span></button>
+                                <button type="button" class="btn btn-outline-warning" data-filter="new"
+                                    title="Codes not in SAP yet — the ones sent to the SAP team">New codes <span
+                                        class="count"></span></button>
+                                <button type="button" class="btn btn-outline-success" data-filter="ok"
+                                    title="Green rows: the code is in SAP and the names agree">Correct in SAP <span
+                                        class="count"></span></button>
+                                <button type="button" class="btn btn-outline-secondary active" data-filter="all">All
+                                    <span class="count"></span></button>
+                            </div>
+                            <div class="d-flex gap-2 flex-wrap ms-auto">
+                                <button type="button" class="btn btn-primary btn-sm fw-bold edit-only" id="saveBtn"
+                                    onclick="saveCodes()">
+                                    <i class="fa fa-floppy-disk me-1"></i>Save
+                                </button>
+                                <button type="button" class="btn btn-outline-primary btn-sm fw-bold"
+                                    onclick="copyTable()" title="Copy the table to paste into Excel">
+                                    <i class="fa fa-copy me-1"></i>Copy
+                                </button>
+                                <button type="button" class="btn btn-outline-success btn-sm fw-bold"
+                                    onclick="exportTable()">
+                                    <i class="fa fa-file-excel me-1"></i>Export
+                                </button>
+                                <button type="button" class="btn btn-send btn-sm fw-bold edit-only" id="sendBtn"
+                                    onclick="sendToSap()">
+                                    <i class="fa fa-paper-plane me-1"></i><span id="sendLabel">Send new codes to SAP
+                                        Team</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="file-list small mb-2" id="fileList"></div>
+
+                        <div class="table-wrap">
+                            <table class="table table-bordered bom-table">
+                                <thead>
+                                    <tr>
+                                        <th class="pick-col" title="Tick the new codes to send to the SAP team">
+                                            <input type="checkbox" class="form-check-input" id="pickAll"
+                                                aria-label="Tick all new codes shown" />
+                                        </th>
+                                        <th>#</th>
+                                        <th>YSCode</th>
+                                        <th>YSDescription</th>
+                                        <th>Part / Drawing No.</th>
+                                        <th>Component Name</th>
+                                        <th>Qty</th>
+                                        <th>Material</th>
+                                        <th>Weight</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="bomBody"></tbody>
+                            </table>
                         </div>
                     </div>
+                    <!-- end of the BOM-to-SAP view -->
 
-                    <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
-                        <span class="small text-muted"><i class="fa fa-filter me-1"></i>Show</span>
-                        <div class="btn-group btn-group-sm row-filter" role="group" aria-label="Show rows">
-                            <button type="button" class="btn btn-outline-danger" data-filter="fix"
-                                title="Red rows: no code, too long, a deleted SAP item, or one code with two descriptions">Rows
-                                to fix <span class="count"></span></button>
-                            <button type="button" class="btn btn-outline-warning" data-filter="check"
-                                title="Yellow rows whose code is in SAP but needs a look: a closest match, SAP's name differs from the BOM's, or a rule's note">To
-                                check <span class="count"></span></button>
-                            <button type="button" class="btn btn-outline-warning" data-filter="new"
-                                title="Codes not in SAP yet — the ones sent to the SAP team">New codes <span
-                                    class="count"></span></button>
-                            <button type="button" class="btn btn-outline-success" data-filter="ok"
-                                title="Green rows: the code is in SAP and the names agree">Correct in SAP <span
-                                    class="count"></span></button>
-                            <button type="button" class="btn btn-outline-secondary active" data-filter="all">All <span
-                                    class="count"></span></button>
+                    <!-- "3 · Ordering": two order lines per component. -->
+                    <div class="order-only">
+                        <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+                            <div class="order-note">
+                                Two lines per component: PO / Jobwork, vendor or operator,
+                                price, PO date and tentative ready date.
+                            </div>
+                            <div class="d-flex gap-2 ms-auto">
+                                <button type="button" class="btn btn-primary btn-sm edit-only" id="orderSaveBtn"
+                                    onclick="saveOrders()" title="Save the orders" aria-label="Save the orders">
+                                    <i class="fa fa-floppy-disk"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-primary btn-sm" onclick="copyOrders()"
+                                    title="Copy the orders to paste into Excel" aria-label="Copy the orders">
+                                    <i class="fa fa-copy"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-success btn-sm" onclick="exportOrders()"
+                                    title="Download the orders as Excel" aria-label="Download the orders as Excel">
+                                    <i class="fa fa-file-excel"></i>
+                                </button>
+                            </div>
                         </div>
-                    </div>
-
-                    <div class="file-list small mb-2" id="fileList"></div>
-
-                    <div class="table-wrap">
-                        <table class="table table-bordered bom-table">
-                            <thead>
-                                <tr>
-                                    <th class="pick-col" title="Tick the new codes to send to the SAP team">
-                                        <input type="checkbox" class="form-check-input" id="pickAll"
-                                            aria-label="Tick all new codes shown" />
-                                    </th>
-                                    <th>#</th>
-                                    <th>YSCode</th>
-                                    <th>YSDescription</th>
-                                    <th>Part / Drawing No.</th>
-                                    <th>Component Name</th>
-                                    <th>Qty</th>
-                                    <th>Material</th>
-                                    <th>Weight</th>
-                                </tr>
-                            </thead>
-                            <tbody id="bomBody"></tbody>
-                        </table>
+                        <div class="table-wrap">
+                            <table class="table table-bordered order-table">
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>YSCode</th>
+                                        <th>YSDescription</th>
+                                        <th>Qty</th>
+                                        <th>Material</th>
+                                        <th>Weight</th>
+                                        <th>PO / Jobwork</th>
+                                        <th>Vendor / Operator</th>
+                                        <th>Price</th>
+                                        <th>Date of PO / Jobwork Creation</th>
+                                        <th>Tentative Ready Date</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="orderBody"></tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -633,7 +773,7 @@
     <script src="assets/js/workWeek.js"></script>
     <script src="assets/js/attendance.js"></script>
     <!-- Row colours (green / yellow / red), shared with the backend's accuracy check. -->
-    <script src="assets/js/ydAstraRules.js"></script>
+    <script src="assets/js/orderingRules.js"></script>
     <script>
         // main.js only renews the login for its own requests, so this page
         // renews an expired login itself — same wrapper as editExcel.html.
@@ -834,12 +974,15 @@
         let assembly = null;
         let lines = [];
         let canEdit = false;
+        // Replacing the SAP library: Planning, superadmins and the SAP team
+        // (the server's canReplaceLibrary) — wider than canEdit.
+        let canReplaceLib = false;
         let library = null; // { originalName, count, uploadedAt, uploadedByName }
         let found = {}; // code → its SAP description, for live codes in the library
         let deleted = {}; // code → true, for codes SAP has marked DELETED
         let conflicting = {}; // code → true, when two rows give it two descriptions
         let saved = null; // last saved / sent record from the server
-        // code → its request to the SAP team (models/YdAstraSapRequest.js),
+        // code → its request to the SAP team (models/OrderingSapRequest.js),
         // for the codes saved on this assembly; null until loaded.
         let sapRequests = null;
         let dirty = false;
@@ -850,9 +993,9 @@
         const ysDescOf = (l) => l.ysDescription || found[l.ysCode] || "";
 
         // { colour: green | yellow | red, reason, isNew } — the rules are in
-        // assets/js/ydAstraRules.js. Without a library every code is "new".
+        // assets/js/orderingRules.js. Without a library every code is "new".
         const statusOf = (l) =>
-            YdAstraRules.rowStatus(
+            OrderingRules.rowStatus(
                 { code: l.ysCode, description: ysDescOf(l), source: l.source, check: l.check, bomName: l.desc },
                 { sap: found, deleted, conflicting },
             );
@@ -885,7 +1028,7 @@
         }
 
         async function api(path, opts = {}) {
-            const res = await fetch(`${API_URL}/ydAstra${path}`, {
+            const res = await fetch(`${API_URL}/ordering${path}`, {
                 ...opts,
                 headers: authHeaders(opts.headers || {}),
             });
@@ -915,8 +1058,13 @@
             if (!projectId || !assemblyId) {
                 return showError("Missing ?project= or ?assembly= in the URL.");
             }
+            // Back goes where the user came from: the cross-project all-pending
+            // view (drawing.html passes &from=allPending) or the project's own
+            // drawings page.
             field("backBtn").href =
-                `drawing.html?project=${encodeURIComponent(projectId)}`;
+                params.get("from") === "allPending"
+                    ? "drawing.html?allPending=1"
+                    : `drawing.html?project=${encodeURIComponent(projectId)}`;
 
             const res = await fetch(
                 `${API_URL}/kickoffRoutes/projectAssemblies/${encodeURIComponent(projectId)}`,
@@ -936,8 +1084,8 @@
             if (!assembly) return showError("Assembly not found in this project.");
 
             const project = data.project || {};
-            field("pageTitle").textContent = assembly.assemblyName || "YDAstra";
-            document.title = `${assembly.assemblyName || "YDAstra"} | YDAstra`;
+            field("pageTitle").textContent = assembly.assemblyName || "Ordering";
+            document.title = `${assembly.assemblyName || "Ordering"} | Ordering`;
             const projectLabel = [project.projectNo, project.clientName]
                 .filter(Boolean)
                 .join(" - ");
@@ -967,13 +1115,17 @@
             const skipped = results.filter((r) => !r.rows || !r.rows.length);
             lines = mergeBoms(used);
             canEdit = Boolean(savedRes.canEdit);
+            canReplaceLib = Boolean(libRes.canReplaceLibrary);
             library = libRes.library;
             applySaved(savedRes.data);
+            applySavedOrders(savedRes.data);
             const filled = canEdit ? await autoFill() : [];
             await lookupCodes();
             applyYfDefaults(savedRes.data);
             await loadSapStatus();
             render(used, skipped);
+            if (new URLSearchParams(window.location.search).get("step") === "order")
+                setView("order");
             if (filled.length || (canEdit && !savedRes.data)) markDirty();
             if (filled.length) {
                 const tally = { green: 0, yellow: 0, red: 0 };
@@ -1016,7 +1168,7 @@
             if (!(data && data.yfDescription)) {
                 const project = no.slice(0, 4) || (/^\d+/.exec(assembly.drawingDocNo || "") || [""])[0];
                 const own = [project, normCode(assembly.assemblyName)].filter(Boolean).join("-");
-                field("yfDescription").value = fitText(own, YdAstraRules.SAP_DESC_MAX);
+                field("yfDescription").value = fitText(own, OrderingRules.SAP_DESC_MAX);
             }
         }
 
@@ -1428,7 +1580,7 @@
         // The assembly's YF code, judged like a row but never against the SAP
         // library (it has no YF codes): a YF code that fits SAP is new.
         const yfStatus = () =>
-            YdAstraRules.rowStatus(
+            OrderingRules.rowStatus(
                 {
                     code: headerVals().yfCode,
                     description: headerVals().yfDescription,
@@ -1464,6 +1616,28 @@
             if (on) unpicked.delete(code);
             else unpicked.add(code);
             if (refresh) refreshRows();
+        }
+
+        // What Send will send, in words. The YF code is ticked separately (under
+        // the YF code box), so it is named on its own rather than hidden in the
+        // count of rows: with every row unticked "1 of 199" read as a bug.
+        //   all ticked        "199 new codes"
+        //   only the YF code  "only the YF code"
+        //   some rows         "12 of 198 new codes + the YF code"
+        function describePicked() {
+            const yf = headerVals().yfCode;
+            const sendable = sendableCodes();
+            const picked = pickedCodes();
+            const plural = (k) => `${k} new code${k === 1 ? "" : "s"}`;
+            const yfIn = !!yf && picked.includes(yf);
+            if (picked.length === sendable.length)
+                return picked.length === 1 && yfIn ? "the YF code" : plural(picked.length);
+            const rows = picked.filter((c) => c !== yf).length;
+            const rowTotal = sendable.filter((c) => c !== yf).length;
+            if (!rows) return yfIn ? "only the YF code" : plural(0);
+            const part =
+                rows === rowTotal ? plural(rows) : `${rows} of ${plural(rowTotal)}`;
+            return yfIn ? `${part} + the YF code` : part;
         }
 
         // The header tick box follows the rows shown that can be sent.
@@ -1517,10 +1691,10 @@
         }
 
         const ROW_CLASS = { green: "st-in", yellow: "st-new", red: "st-none" };
-        const SAP_DESC_MAX = YdAstraRules.SAP_DESC_MAX;
+        const SAP_DESC_MAX = OrderingRules.SAP_DESC_MAX;
 
         function refreshRows() {
-            conflicting = YdAstraRules.conflictingCodes(
+            conflicting = OrderingRules.conflictingCodes(
                 lines.map((l) => ({ code: l.ysCode, description: ysDescOf(l) })),
             );
             const counts = { green: 0, yellow: 0, red: 0 };
@@ -1563,10 +1737,9 @@
             const total = sendable.size;
             const n = pickedCodes().length;
             const btn = field("sendBtn");
-            field("sendLabel").textContent =
-                n === total
-                    ? `Send ${n} new code${n === 1 ? "" : "s"} to SAP Team`
-                    : `Send ${n} of ${total} new codes to SAP Team`;
+            field("sendLabel").textContent = n
+                ? `Send ${describePicked()} to SAP Team`
+                : "Send new codes to SAP Team";
             btn.disabled = !library || n === 0;
             btn.title = !library
                 ? "Upload the SAP library first, so only codes missing from SAP are sent"
@@ -1593,9 +1766,19 @@
 
         function renderLibraryStatus() {
             const el = field("libStatus");
-            const change = canEdit
+            const change = canReplaceLib
                 ? `<a href="#" class="small" onclick="field('libInput').click();return false;">${library ? "Replace SAP library" : "Update SAP library"}</a>`
                 : "";
+            // Ordering only needs to know which library the codes came from.
+            if (view === "order") {
+                const when = library && library.uploadedAt
+                    ? new Date(library.uploadedAt).toLocaleDateString()
+                    : "";
+                el.innerHTML = library
+                    ? `<div class="text-muted" title="${escapeHtml(library.originalName || "")}"><i class="fa fa-database me-1"></i>SAP library: ${Number(library.count || 0).toLocaleString("en-IN")} codes${when ? " · " + escapeHtml(when) : ""}</div>${change}`
+                    : `<div class="text-danger fw-semibold"><i class="fa fa-triangle-exclamation me-1"></i>SAP library not loaded</div>${change}`;
+                return;
+            }
             if (!library) {
                 el.innerHTML = `<div class="text-danger fw-semibold"><i class="fa fa-triangle-exclamation me-1"></i>SAP library not loaded</div>${change}`;
                 return;
@@ -1613,7 +1796,7 @@
             dirty = true;
         }
         window.addEventListener("beforeunload", (e) => {
-            if (!dirty) return;
+            if (!dirty && !ordersDirty) return;
             e.preventDefault();
             e.returnValue = "";
         });
@@ -1667,7 +1850,7 @@
             const red = lines.filter((l) => statusOf(l).colour === "red").length;
             const ok = await Swal.fire({
                 icon: "question",
-                title: `Send ${codes.length} new code${codes.length === 1 ? "" : "s"} to the SAP team?`,
+                title: `Send ${describePicked()} to the SAP team?`,
                 html:
                     "The ticked codes are emailed, with an Excel of them, to the users of the SAP branch. A code another assembly of this project already sent is skipped." +
                     (codes.length < sendableCodes().length
@@ -1727,7 +1910,7 @@
             const ok = await Swal.fire({
                 icon: "warning",
                 title: library ? "Replace the SAP library?" : "Upload the SAP library?",
-                html: `<strong>${escapeHtml(file.name)}</strong> becomes the SAP library for every project's YDAstra BOMs.`,
+                html: `<strong>${escapeHtml(file.name)}</strong> becomes the SAP library for every project's Ordering BOMs.`,
                 showCancelButton: true,
                 confirmButtonText: library ? "Replace" : "Upload",
             });
@@ -1753,7 +1936,7 @@
 
         async function downloadLibrary() {
             try {
-                const res = await fetch(`${API_URL}/ydAstra/library/download`, {
+                const res = await fetch(`${API_URL}/ordering/library/download`, {
                     headers: authHeaders(),
                 });
                 if (!res.ok) throw new Error("Download failed");
@@ -1820,7 +2003,193 @@
             const name = (assembly.drawingDocNo || assembly.assemblyName || "BOM")
                 .replace(/[\\/:*?"<>|]+/g, "_")
                 .trim();
-            XLSX.writeFile(wb, `YDAstra_${name}.xlsx`);
+            XLSX.writeFile(wb, `Ordering_${name}.xlsx`);
+        }
+
+        // ----- "3 · Ordering" -----
+        //
+        // Two order lines per component (a PO or a jobwork order each). The
+        // values are typed here for now; later they will be filled in from
+        // the purchase system's APIs into the same fields.
+
+        let view = "bom"; // "bom" | "order"
+        let orders = new Map(); // line key → [slot, slot]
+        let ordersDirty = false;
+        const ORDER_SLOTS = 2;
+        const ORDER_FIELDS = [
+            // [field, column heading, placeholder, input type]
+            ["po", "PO / Jobwork", "PO / Jobwork", "text"],
+            ["vendor", "Vendor / Operator", "Vendor / Operator", "text"],
+            ["price", "Price", "Price", "text"],
+            ["poDate", "Date of PO / Jobwork Creation", "", "date"],
+            ["readyDate", "Tentative Ready Date", "", "date"],
+        ];
+        const emptySlot = () => ({ po: "", vendor: "", price: "", poDate: "", readyDate: "" });
+
+        function applySavedOrders(data) {
+            orders = new Map(
+                ((data && data.orders) || []).map((o) => [
+                    o.key,
+                    Array.from({ length: ORDER_SLOTS }, (_, i) => ({
+                        ...emptySlot(),
+                        ...((o.slots || [])[i] || {}),
+                    })),
+                ]),
+            );
+            ordersDirty = false;
+        }
+
+        function slotsOf(key) {
+            if (!orders.has(key))
+                orders.set(key, Array.from({ length: ORDER_SLOTS }, emptySlot));
+            return orders.get(key);
+        }
+
+        // Switch between "1 · BOM to SAP" and "3 · Ordering". The step is kept
+        // in the address (?step=order) so a reload stays on the same view.
+        function setView(v) {
+            view = v === "order" ? "order" : "bom";
+            const box = field("bomView");
+            box.classList.toggle("view-order", view === "order");
+            field("stepBomBtn").className = `btn ${view === "bom" ? "btn-primary fw-semibold" : "btn-outline-primary"}`;
+            field("stepOrderBtn").className = `btn ${view === "order" ? "btn-primary fw-semibold" : "btn-outline-primary"}`;
+            // The YF / WBS fields are edited on the BOM view; Ordering shows them.
+            ["yfCode", "yfDescription", "wbsElement"].forEach((id) => {
+                field(id).readOnly = !canEdit || view === "order";
+            });
+            renderLibraryStatus();
+            if (view === "order") renderOrders();
+            const params = new URLSearchParams(window.location.search);
+            if (view === "order") params.set("step", "order");
+            else params.delete("step");
+            history.replaceState(null, "", `${window.location.pathname}?${params}${window.location.hash}`);
+        }
+
+        function renderOrders() {
+            const body = field("orderBody");
+            if (!lines.length) {
+                body.innerHTML = `<tr><td colspan="11" class="text-center text-muted py-4">No BOM lines to order.</td></tr>`;
+                return;
+            }
+            const ro = canEdit ? "" : " readonly";
+            body.innerHTML = lines
+                .map((l, i) => {
+                    const slots = slotsOf(l.key);
+                    const cells = ORDER_FIELDS.map(
+                        ([f, , placeholder, type]) =>
+                            `<td class="slots">${slots
+                                .map(
+                                    (s, n) =>
+                                        `<input type="${type}" class="form-control form-control-sm slot-input" data-i="${i}" data-slot="${n}" data-f="${f}" value="${escapeHtml(s[f] || "")}"${placeholder ? ` placeholder="${n + 1}: ${escapeHtml(placeholder)}"` : ""} aria-label="${escapeHtml(`Line ${n + 1} ${ORDER_FIELDS.find((x) => x[0] === f)[1]}, row ${i + 1}`)}"${f === "price" ? ' inputmode="decimal"' : ""}${ro}>`,
+                                )
+                                .join("")}</td>`,
+                    ).join("");
+                    return `<tr>
+              <td class="num">${i + 1}</td>
+              <td class="code">${escapeHtml(l.ysCode || "—")}</td>
+              <td class="desc">${escapeHtml(ysDescOf(l) || l.desc || "")}</td>
+              <td class="num">${escapeHtml(fmtNum(l.qty))}</td>
+              <td>${escapeHtml(l.material || "")}</td>
+              <td class="num">${escapeHtml(fmtNum(l.weight))}</td>
+              ${cells}
+            </tr>`;
+                })
+                .join("");
+        }
+
+        field("orderBody").addEventListener("input", (e) => {
+            const el = e.target.closest(".slot-input");
+            if (!el || el.readOnly) return;
+            const l = lines[Number(el.dataset.i)];
+            if (!l) return;
+            slotsOf(l.key)[Number(el.dataset.slot)][el.dataset.f] = el.value;
+            ordersDirty = true;
+        });
+
+        async function saveOrders() {
+            const btn = field("orderSaveBtn");
+            if (btn.disabled) return;
+            btn.disabled = true;
+            try {
+                const data = await api(`/assembly/${encodeURIComponent(assemblyId)}/orders`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        orders: lines.map((l) => ({ key: l.key, slots: slotsOf(l.key) })),
+                    }),
+                });
+                // Keep the YS-code side of `saved` as it is; take only the orders.
+                if (saved) saved.orders = data.data.orders;
+                else saved = data.data;
+                ordersDirty = false;
+                Swal.fire({ icon: "success", title: "Orders saved", timer: 1000, showConfirmButton: false });
+            } catch (err) {
+                Swal.fire("Error", err.message || "Could not save the orders.", "error");
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // Copy and Excel: two rows per component (order line 1 and 2), the
+        // component's own columns on both so the sheet can be sorted/filtered.
+        const dmy = (iso) => (iso ? iso.split("-").reverse().join("-") : "");
+        function orderRows() {
+            const head = ["#", "YSCode", "YSDescription", "Qty", "Material", "Weight", "Line", ...ORDER_FIELDS.map(([, h]) => h)];
+            const rows = [];
+            lines.forEach((l, i) => {
+                slotsOf(l.key).forEach((s, n) => {
+                    rows.push([
+                        i + 1,
+                        l.ysCode || "",
+                        ysDescOf(l) || l.desc || "",
+                        fmtNum(l.qty),
+                        l.material || "",
+                        fmtNum(l.weight),
+                        n + 1,
+                        s.po,
+                        s.vendor,
+                        s.price,
+                        dmy(s.poDate),
+                        dmy(s.readyDate),
+                    ]);
+                });
+            });
+            return [head, ...rows];
+        }
+
+        async function copyOrders() {
+            try {
+                await navigator.clipboard.writeText(orderRows().map((r) => r.join("\t")).join("\n"));
+                Swal.fire({ icon: "success", title: "Copied", timer: 1000, showConfirmButton: false });
+            } catch (_) {
+                Swal.fire("Error", "Could not copy to the clipboard.", "error");
+            }
+        }
+
+        function exportOrders() {
+            const rows = orderRows().map((r, i) =>
+                i === 0
+                    ? r
+                    : r.map((v, c) => ([3, 5, 9].includes(c) && v !== "" && !isNaN(v) ? Number(v) : v)),
+            );
+            const ws = XLSX.utils.aoa_to_sheet(rows);
+            ws["!cols"] = rows[0].map((h) => ({
+                wch: h === "YSDescription" ? 36 : h.length < 8 ? 10 : Math.min(28, h.length + 4),
+            }));
+            rows[0].forEach((_, c) => {
+                const cell = ws[XLSX.utils.encode_cell({ r: 0, c })];
+                if (cell)
+                    cell.s = {
+                        font: { bold: true, color: { rgb: "FFFFFF" } },
+                        fill: { fgColor: { rgb: "2A5071" } },
+                    };
+            });
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Ordering");
+            const name = (assembly.drawingDocNo || assembly.assemblyName || "BOM")
+                .replace(/[\\/:*?"<>|]+/g, "_")
+                .trim();
+            XLSX.writeFile(wb, `Ordering_POs_${name}.xlsx`);
         }
 
         // "2 · SAP Check": how far the SAP team has got with this assembly's

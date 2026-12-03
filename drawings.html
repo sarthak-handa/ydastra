@@ -255,9 +255,9 @@
       color: #fff;
     }
 
-    /* YDAstra: light green fill, green border and text. Only shown when
+    /* Ordering: light green fill, green border and text. Only shown when
          the row has at least one BOM. */
-    .up-sec-files .btn-view-compact.btn-ydastra {
+    .up-sec-files .btn-view-compact.btn-ordering {
       flex: 0 0 auto;
       font-weight: 600;
       background-color: #e9f7ef;
@@ -265,8 +265,8 @@
       color: #146c43;
     }
 
-    .up-sec-files .btn-view-compact.btn-ydastra:hover,
-    .up-sec-files .btn-view-compact.btn-ydastra:focus {
+    .up-sec-files .btn-view-compact.btn-ordering:hover,
+    .up-sec-files .btn-view-compact.btn-ordering:focus {
       background-color: #d1efdd;
       border-color: #146c43;
       color: #0f5132;
@@ -1986,7 +1986,7 @@
         `<div class="d-flex gap-1 mb-1">
                 <button type="button" class="btn btn-sm btn-view-compact flex-fill ${drawingCount ? "btn-primary" : "btn-outline-primary"}" onclick="openDrawingsModal('${a._id}')"${drawingCount ? "" : " disabled"}><i class="fa fa-eye me-1"></i>Drawings (${drawingCount})</button>
                 <button type="button" class="btn btn-sm btn-view-compact flex-fill ${bomCount ? "btn-success" : "btn-outline-success"}" onclick="openBomModal('${a._id}')"${bomCount ? "" : " disabled"}><i class="fa fa-eye me-1"></i>BOM (${bomCount})</button>
-                ${bomCount ? `<button type="button" class="btn btn-sm btn-view-compact btn-ydastra" onclick="openYdAstra('${a._id}')"><i class="fa fa-gears me-1"></i>YDAstra</button>` : ""}
+                ${bomCount ? `<button type="button" class="btn btn-sm btn-view-compact btn-ordering" onclick="openOrdering('${a._id}')"><i class="fa fa-gears me-1"></i>Ordering</button>` : ""}
               </div>
               <div class="input-group input-group-sm design-only">
                 <input type="file" multiple class="form-control form-control-sm" id="uploadInput_${a._id}" title="Excel files are filed as BOMs; everything else as drawings">
@@ -3019,6 +3019,12 @@
     // Turn an upload error into a helpful message.
     function _uploadErrorMsg(err) {
       const m = (err && err.message) || "";
+      // The server answered with its own reason (e.g. a 409 "a drawing with
+      // this name already exists", which can be a colleague's private one
+      // the duplicate check here can't see): show it as-is. Without this, a
+      // file name containing "413" or "network" got the message replaced.
+      if (err && err.status && err.status !== 413 && err.data && err.data.message)
+        return m;
       if (/413|too large|content too large/i.test(m))
         return "Some files were too large to upload. They are now sent in smaller batches automatically — please try again.";
       if (/network/i.test(m))
@@ -3088,8 +3094,10 @@
             tracker,
           });
       } catch (err) {
+        // Escaped: Swal's 2nd argument is HTML and the server's message
+        // can carry a file name.
         if (!savedFiles)
-          return Swal.fire("Error", _uploadErrorMsg(err), "error");
+          return Swal.fire("Error", escapeHtml(_uploadErrorMsg(err)), "error");
         // Earlier chunks are already stored — reload and clear the picker,
         // otherwise a retry re-sends them and the server appends duplicates.
         input.value = "";
@@ -3547,13 +3555,16 @@
 
     let _bomModalAssemblyId = null;
 
-    // YDAstra button beside BOM (only rendered when the row has a BOM):
+    // Ordering button beside BOM (only rendered when the row has a BOM):
     // opens the assembly's BOMs merged into one table. The all-pending
-    // view has no single project, so take the row's own.
-    function openYdAstra(assemblyId) {
+    // view has no single project, so take the row's own. &from=allPending
+    // tells ordering.html's Back to return to the all-pending view rather
+    // than that one project's drawings.
+    function openOrdering(assemblyId) {
       const a = allAssemblies.find((x) => String(x._id) === String(assemblyId));
       const pid = (a && a.projectId) || projectId;
-      window.location.href = `ydAstra.html?project=${encodeURIComponent(pid)}&assembly=${encodeURIComponent(assemblyId)}`;
+      const from = allPendingMode ? "&from=allPending" : "";
+      window.location.href = `ordering.html?project=${encodeURIComponent(pid)}&assembly=${encodeURIComponent(assemblyId)}${from}`;
     }
 
     // BOMs ticked in the BOM modal, for Download / Replace / Delete
